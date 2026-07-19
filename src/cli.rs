@@ -1,0 +1,42 @@
+use clap::{Arg, ArgAction, Command};
+pub fn build_cli() -> Command {
+    Command::new("downget")
+        .about("downget is a simple download manager!")
+        .version(env!("CARGO_PKG_VERSION"))
+        .arg_required_else_help(true)
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("start")
+                .about("Start downloading files from the provided URLs")
+                .arg(
+                    Arg::new("urls")
+                        .help("The \"URL(s)\" to download from")
+                        .value_name("URL(s)")
+                        .required(true)
+                        .num_args(1..),
+                )
+                .arg(
+                    Arg::new("output_files")
+                        .help("The \"output file(s)(paths)\" to write on")
+                        .value_name("OUTPUT FILE(s)")
+                        .short('o')
+                        .long("output")
+                        .required(false)
+                        .num_args(1..),
+                )
+                .arg(
+                    Arg::new("proxy")
+                        .short('x')
+                        .long("proxy")
+                        .value_name("PROXY_URL")
+                        .help("Proxy URL, e.g. socks5h://127.0.0.1:9050"),
+                )
+                .arg(
+                    Arg::new("silent")
+                        .help("silent mode for scripts")
+                        .short('s')
+                        .long("silent")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+}
