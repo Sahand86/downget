@@ -5,6 +5,8 @@ use clap::{ArgMatches, parser::ValuesRef};
 use crate::cli::build_cli;
 
 mod cli;
+mod client;
+
 fn main() {
     let matches = build_cli().get_matches();
 
