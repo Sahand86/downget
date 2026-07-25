@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::cli::build_cli;
 use crate::download::single::download_pro;
-use clap::{ArgMatches, parser::ValuesRef};
+use clap::ArgMatches;
 use tokio::task::JoinSet;
 
 mod cli;
@@ -28,6 +28,8 @@ async fn main() -> anyhow::Result<()> {
 
 async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
     let proxy = sub_matches.get_one::<String>("proxy");
+    let user = sub_matches.get_one::<String>("user").cloned();
+    let token = sub_matches.get_one::<String>("token").cloned();
     let silent = sub_matches.get_flag("silent");
     let urls: Vec<String> = sub_matches
         .get_many::<String>("urls")
@@ -53,9 +55,20 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
 
         let client_clone = client.clone();
         let silent_clone = silent;
+        let user_clone = user.clone();
+        let token_clone = token.clone();
 
         tasks.spawn(async move {
-            if let Err(e) = download_pro(&client_clone, &url, &output_path, silent_clone).await {
+            if let Err(e) = download_pro(
+                &client_clone,
+                &url,
+                &output_path,
+                silent_clone,
+                user_clone,
+                token_clone,
+            )
+            .await
+            {
                 eprintln!("Error downloading {}: {}", url, e);
             }
         });

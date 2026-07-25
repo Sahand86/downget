@@ -13,6 +13,8 @@ pub async fn download_pro(
     url: &str,
     output: &Path,
     silent: bool,
+    user: Option<String>,
+    token: Option<String>,
 ) -> Result<()> {
     // check if it already exists (resume)
     let mut existing_size: u64 = 0;
@@ -25,6 +27,22 @@ pub async fn download_pro(
 
     // request with Range
     let mut request = client.get(url);
+
+    // auth
+    if let Some(u) = user {
+        let parts: Vec<&str> = u.splitn(2, ':').collect();
+        if parts.len() == 2 {
+            request = request.basic_auth(parts[0], Some(parts[1]));
+        } else {
+            anyhow::bail!(
+                "The \"basic authentication\" format is not correct. e.g, user:password, user:"
+            );
+        }
+    }
+    if let Some(t) = token {
+        request = request.bearer_auth(t);
+    }
+
     if existing_size > 0 {
         request = request.header("Range", format!("bytes={}-", existing_size));
     }

@@ -37,6 +37,20 @@ pub fn build_cli() -> Command {
                         .short('s')
                         .long("silent")
                         .action(ArgAction::SetTrue),
+                )
+                .arg(
+                    Arg::new("user")
+                        .help("Basic HTTP authentication, e.g, admin:1234 (user:pass)")
+                        .long("user")
+                        .short('u')
+                        .value_name("USER:PASSWORD"),
+                )
+                .arg(
+                    Arg::new("token")
+                        .help("Bearer token for http authentication")
+                        .long("token")
+                        .short('t')
+                        .value_name("TOKEN"),
                 ),
         )
 }
