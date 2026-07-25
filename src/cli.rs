@@ -51,6 +51,13 @@ pub fn build_cli() -> Command {
                         .long("token")
                         .short('t')
                         .value_name("TOKEN"),
+                )
+                .arg(
+                    Arg::new("max_speed")
+                        .help("Limit download speed (e.g, 500K, 1M)")
+                        .long("limit")
+                        .short('l')
+                        .value_name("SPEED"),
                 ),
         )
 }

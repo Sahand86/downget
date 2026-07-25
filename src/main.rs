@@ -8,6 +8,7 @@ use tokio::task::JoinSet;
 mod cli;
 mod client;
 mod download;
+mod limiter;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -31,6 +32,11 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
     let user = sub_matches.get_one::<String>("user").cloned();
     let token = sub_matches.get_one::<String>("token").cloned();
     let silent = sub_matches.get_flag("silent");
+    let max_speed_str = sub_matches.get_one::<String>("max_speed").cloned();
+    let max_speed = max_speed_str
+        .as_deref()
+        .map(|m| crate::limiter::parse_speed(m))
+        .unwrap_or(Some(0)); // did not parse -> no limit
     let urls: Vec<String> = sub_matches
         .get_many::<String>("urls")
         .expect("urls required")
@@ -57,6 +63,7 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
         let silent_clone = silent;
         let user_clone = user.clone();
         let token_clone = token.clone();
+        let max_speed_clone = max_speed.unwrap_or(0);
 
         tasks.spawn(async move {
             if let Err(e) = download_pro(
@@ -66,6 +73,7 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
                 silent_clone,
                 user_clone,
                 token_clone,
+                max_speed_clone,
             )
             .await
             {

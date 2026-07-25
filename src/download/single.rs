@@ -15,6 +15,7 @@ pub async fn download_pro(
     silent: bool,
     user: Option<String>,
     token: Option<String>,
+    max_speed: u64,
 ) -> Result<()> {
     // check if it already exists (resume)
     let mut existing_size: u64 = 0;
@@ -84,7 +85,7 @@ pub async fn download_pro(
     }
 
     // ۶) open (or create) file + BufWriter
-    let mut file = if is_resuming {
+    let file = if is_resuming {
         // open the file and add new data (append)
         fs::OpenOptions::new()
             .append(true)
@@ -101,12 +102,16 @@ pub async fn download_pro(
     // file -> BufWriter (1MG)
     let mut writer = BufWriter::with_capacity(DISK_BUFFER_SIZE, file);
 
+    let mut limiter = crate::limiter::RateLimiter::new(max_speed);
+
     // reading the data
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk?;
-        writer.write_all(&chunk).await?; // write on buffeق
+        writer.write_all(&chunk).await?; // write on buffer
         bar.inc(chunk.len() as u64);
+
+        limiter.throttle(chunk.len() as u64).await;
     }
 
     // write the whole buffer on disk
