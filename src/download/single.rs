@@ -1,8 +1,8 @@
-use std::path::Path;
-
 use anyhow::{Context, Result};
 use futures_util::StreamExt;
 use indicatif::{ProgressBar, ProgressStyle};
+use std::path::Path;
+use std::time::Duration;
 use tokio::fs;
 use tokio::io::{AsyncWriteExt, BufWriter};
 
@@ -134,13 +134,19 @@ fn make_progress_bar(total: Option<u64>, silent: bool) -> ProgressBar {
         Some(len) => {
             let bar = ProgressBar::new(len);
             bar.set_style(
-                ProgressStyle::with_template("{bar:40} {bytes}/{total_bytes} ({eta})").unwrap(),
+                ProgressStyle::with_template(
+                    "{bar:40.cyan/blue} {bytes}/{total_bytes} ({bytes_per_sec}, ETA: {eta})",
+                )
+                .unwrap(),
             );
+            // for the time when we reach sleep
+            bar.enable_steady_tick(Duration::from_millis(100));
             bar
         }
         None => {
             let bar = ProgressBar::new_spinner();
             bar.set_style(ProgressStyle::with_template("{spinner} {bytes} downloaded").unwrap());
+            bar.enable_steady_tick(Duration::from_millis(100));
             bar
         }
     }
