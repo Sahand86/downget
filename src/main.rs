@@ -1,4 +1,5 @@
 use crate::cli::build_cli;
+use crate::download::chunked::download_chunked;
 use crate::download::single::download_pro;
 use clap::ArgMatches;
 use std::path::PathBuf;
@@ -72,17 +73,41 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
 
             loop {
                 attempt += 1;
-                // call download_pro function
-                let result = download_pro(
-                    &client_clone,
-                    &url,
-                    &output_path,
-                    silent_clone,
-                    user_clone.clone(),
-                    token_clone.clone(),
-                    max_speed_clone,
-                )
-                .await;
+
+                let should_chunk = check_server_supports_range(&client_clone, &url).await;
+
+                let result = if let Some(total_size) = should_chunk {
+                    if total_size > 1_000_000 {
+                        println!(
+                            "Starting chunked download for {} (Size: {} bytes)",
+                            url, total_size
+                        );
+                        download_chunked(&client_clone, &url, &output_path, total_size, 4).await
+                    } else {
+                        // file is small for chunked download
+                        download_pro(
+                            &client_clone,
+                            &url,
+                            &output_path,
+                            silent_clone,
+                            user_clone.clone(),
+                            token_clone.clone(),
+                            max_speed_clone,
+                        )
+                        .await
+                    }
+                } else {
+                    download_pro(
+                        &client_clone,
+                        &url,
+                        &output_path,
+                        silent_clone,
+                        user_clone.clone(),
+                        token_clone.clone(),
+                        max_speed_clone,
+                    )
+                    .await
+                };
 
                 match result {
                     Ok(_) => {
@@ -115,4 +140,24 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
 
     println!("All downloads completed");
     Ok(())
+}
+
+async fn check_server_supports_range(client: &reqwest::Client, url: &str) -> Option<u64> {
+    let resp = client.head(url).send().await.ok()?;
+
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let support_range = resp
+        .headers()
+        .get("accept-ranges")
+        .map(|val| val.to_str().unwrap_or("").eq_ignore_ascii_case("bytes"))
+        .unwrap_or(false);
+
+    if support_range {
+        resp.content_length()
+    } else {
+        None
+    }
 }
