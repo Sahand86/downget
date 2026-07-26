@@ -1,8 +1,8 @@
-use std::path::PathBuf;
-
 use crate::cli::build_cli;
 use crate::download::single::download_pro;
 use clap::ArgMatches;
+use std::path::PathBuf;
+use std::time::Duration;
 use tokio::task::JoinSet;
 
 mod cli;
@@ -66,18 +66,47 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
         let max_speed_clone = max_speed.unwrap_or(0);
 
         tasks.spawn(async move {
-            if let Err(e) = download_pro(
-                &client_clone,
-                &url,
-                &output_path,
-                silent_clone,
-                user_clone,
-                token_clone,
-                max_speed_clone,
-            )
-            .await
-            {
-                eprintln!("Error downloading {}: {}", url, e);
+            // retry
+            let max_retries = 4;
+            let mut attempt = 0;
+
+            loop {
+                attempt += 1;
+                // call download_pro function
+                let result = download_pro(
+                    &client_clone,
+                    &url,
+                    &output_path,
+                    silent_clone,
+                    user_clone.clone(),
+                    token_clone.clone(),
+                    max_speed_clone,
+                )
+                .await;
+
+                match result {
+                    Ok(_) => {
+                        break;
+                    }
+                    Err(e) => {
+                        if attempt > max_retries {
+                            eprintln!(
+                                "Error downloading {} after {} retries: {}",
+                                url, max_retries, e
+                            );
+                            break;
+                        }
+                        // Exponential Backoff
+                        let delay = 2_u64.pow(attempt);
+                        if !silent_clone {
+                            eprintln!(
+                                "Attempt {}/{} failed: {}. Retrying in {}s...",
+                                attempt, max_retries, e, delay
+                            );
+                        }
+                        tokio::time::sleep(Duration::from_secs(delay)).await;
+                    }
+                }
             }
         });
     }
