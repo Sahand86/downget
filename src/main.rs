@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use tokio::task::JoinSet;
 
+mod checksum;
 mod cli;
 mod client;
 mod download;
@@ -38,6 +39,8 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
         .as_deref()
         .map(|m| crate::limiter::parse_speed(m))
         .unwrap_or(Some(0)); // did not parse -> no limit
+    let sha256_hash = sub_matches.get_one::<String>("sha256").cloned();
+    let delete = sub_matches.get_flag("delete_on_fail");
     let urls: Vec<String> = sub_matches
         .get_many::<String>("urls")
         .expect("urls required")
@@ -65,6 +68,8 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
         let user_clone = user.clone();
         let token_clone = token.clone();
         let max_speed_clone = max_speed.unwrap_or(0);
+        let sha256_clone = sha256_hash.clone();
+        let delete_clone = delete;
 
         tasks.spawn(async move {
             // retry
@@ -130,6 +135,25 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
                             );
                         }
                         tokio::time::sleep(Duration::from_secs(delay)).await;
+                    }
+                }
+            }
+
+            if let Some(expected_hash) = sha256_clone {
+                if !silent {
+                    println!("Verifying SHA-256 checksum for {}...", url);
+                }
+                match checksum::verify_sha256(&output_path, &expected_hash).await {
+                    Ok(_) => {
+                        if !silent_clone {
+                            println!("✅ Checksum verified successfully for {}", url);
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("❌ Checksum failed for {}: {}", url, e);
+                        if delete_clone {
+                            let _ = tokio::fs::remove_file(&output_path).await;
+                        }
                     }
                 }
             }

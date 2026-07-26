@@ -58,6 +58,18 @@ pub fn build_cli() -> Command {
                         .long("limit")
                         .short('l')
                         .value_name("SPEED"),
+                )
+                .arg(
+                    Arg::new("sha256")
+                        .help("Expected SHA-256 hash to verify file integrity")
+                        .long("sha256")
+                        .value_name("HASH"),
+                )
+                .arg(
+                    Arg::new("delete_on_fail")
+                        .help("Delete the downloaded file if the checksum verification failed")
+                        .long("delete-on-fail")
+                        .action(ArgAction::SetTrue),
                 ),
         )
 }
