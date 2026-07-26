@@ -1,10 +1,13 @@
 use crate::cli::build_cli;
 use crate::download::chunked::download_chunked;
 use crate::download::single::download_pro;
+use chrono::{Local, NaiveDateTime};
 use clap::ArgMatches;
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::task::JoinSet;
+use tokio::time::Instant;
+use tokio::time::sleep_until;
 
 mod checksum;
 mod cli;
@@ -41,6 +44,7 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
         .unwrap_or(Some(0)); // did not parse -> no limit
     let sha256_hash = sub_matches.get_one::<String>("sha256").cloned();
     let delete = sub_matches.get_flag("delete_on_fail");
+    let schedule_str = sub_matches.get_one::<String>("schedule").cloned();
     let urls: Vec<String> = sub_matches
         .get_many::<String>("urls")
         .expect("urls required")
@@ -70,8 +74,31 @@ async fn handle_start(sub_matches: &ArgMatches) -> anyhow::Result<()> {
         let max_speed_clone = max_speed.unwrap_or(0);
         let sha256_clone = sha256_hash.clone();
         let delete_clone = delete;
+        let schedule_clone = schedule_str.clone();
 
         tasks.spawn(async move {
+            if let Some(time_str) = &schedule_clone {
+                match NaiveDateTime::parse_from_str(time_str, "%Y-%m-%d %H:%M:%S") {
+                    Ok(target_time) => {
+                        let now = Local::now().naive_local();
+
+                        if target_time > now {
+                            let duration = (target_time - now).to_std().unwrap();
+
+                            if !silent_clone {
+                                println!("⏳ Scheduled download for {} (waiting {:?})", url, duration);
+                            }
+
+                            sleep_until(Instant::now() + duration).await;
+                        } else {
+                            eprintln!("⚠️ Scheduled time for {} is in past. Starting immediately.", url);
+                        }
+                    }
+                    Err(_) => {
+                        eprintln!("❌ Invalid datetime format for {}. Use YYYY-MM-DD HH:MM:SS. Starting immediately.", url);
+                    }
+                }
+            }
             // retry
             let max_retries = 4;
             let mut attempt = 0;

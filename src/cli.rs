@@ -70,6 +70,12 @@ pub fn build_cli() -> Command {
                         .help("Delete the downloaded file if the checksum verification failed")
                         .long("delete-on-fail")
                         .action(ArgAction::SetTrue),
+                )
+                .arg(
+                    Arg::new("schedule")
+                        .help("Schedule download at a specific time (format: YYYY-MM-DD HH:MM:SS)")
+                        .long("at")
+                        .value_name("DATETIME"),
                 ),
         )
 }

@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.103"
-chrono = "0.4.45"
+chrono = { version = "0.4.45", features = ["clock"]}
 clap = "4.6.1"
 futures-util = "0.3.32"
 hex = "0.4.3"

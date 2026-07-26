@@ -87,7 +87,7 @@ pub async fn download_chunked(
     }
 
     shared_bar.lock().await.finish_and_clear();
-    println!("Chunked download completed!");
+    println!("saved: {}", output.display());
 
     Ok(())
 }
